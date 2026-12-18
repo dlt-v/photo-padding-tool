@@ -51,12 +51,12 @@ app.innerHTML = `
           <div class="padding-heading">
             <label class="field-label" for="padding-range">Padding</label>
             <div class="padding-value">
-              <input id="padding-number" type="number" min="0" max="40" step="1" value="0" aria-label="Wartość paddingu w procentach">
-              <span>%</span>
+              <input id="padding-number" type="number" min="0" max="0" step="1" value="0" disabled aria-label="Wartość paddingu w pikselach">
+              <span>px</span>
             </div>
           </div>
-          <input id="padding-range" class="padding-range-input" type="range" min="0" max="40" step="1" value="0" aria-label="Ustaw padding od 0 do 40 procent">
-          <div class="range-limits"><span>0%</span><span>40%</span></div>
+          <input id="padding-range" class="padding-range-input" type="range" min="0" max="0" step="1" value="0" disabled aria-label="Ustaw padding w pikselach">
+          <div class="range-limits"><span>0 px</span><span id="padding-max">0 px</span></div>
         </div>
 
         <label class="shadow-toggle" for="shadow-toggle">
@@ -64,6 +64,20 @@ app.innerHTML = `
           <span class="toggle-track" aria-hidden="true"><span></span></span>
           <span class="toggle-copy"><strong>Drop shadow</strong><small>Dodaj cień pod zdjęciem</small></span>
         </label>
+        <div id="shadow-options" class="shadow-options" hidden>
+          <label class="shadow-setting" for="shadow-blur">
+            <span>Rozmycie <output id="shadow-blur-value">18 px</output></span>
+            <input id="shadow-blur" type="range" min="0" max="50" step="1" value="18">
+          </label>
+          <label class="shadow-setting" for="shadow-opacity">
+            <span>Przezroczystość <output id="shadow-opacity-value">30%</output></span>
+            <input id="shadow-opacity" type="range" min="0" max="100" step="1" value="30">
+          </label>
+          <label class="shadow-setting" for="shadow-offset">
+            <span>Przesunięcie <output id="shadow-offset-value">8 px</output></span>
+            <input id="shadow-offset" type="range" min="0" max="40" step="1" value="8">
+          </label>
+        </div>
 
         <div class="divider"></div>
         <div class="file-details" id="file-details" hidden>
@@ -117,7 +131,15 @@ const colorInput = document.querySelector<HTMLInputElement>('#background-color')
 const colorValue = document.querySelector<HTMLSpanElement>('#color-value')!
 const paddingRange = document.querySelector<HTMLInputElement>('#padding-range')!
 const paddingNumber = document.querySelector<HTMLInputElement>('#padding-number')!
+const paddingMaxLabel = document.querySelector<HTMLSpanElement>('#padding-max')!
 const shadowToggle = document.querySelector<HTMLInputElement>('#shadow-toggle')!
+const shadowOptions = document.querySelector<HTMLDivElement>('#shadow-options')!
+const shadowBlur = document.querySelector<HTMLInputElement>('#shadow-blur')!
+const shadowOpacity = document.querySelector<HTMLInputElement>('#shadow-opacity')!
+const shadowOffset = document.querySelector<HTMLInputElement>('#shadow-offset')!
+const shadowBlurValue = document.querySelector<HTMLOutputElement>('#shadow-blur-value')!
+const shadowOpacityValue = document.querySelector<HTMLOutputElement>('#shadow-opacity-value')!
+const shadowOffsetValue = document.querySelector<HTMLOutputElement>('#shadow-offset-value')!
 const canvas = document.querySelector<HTMLCanvasElement>('#preview-canvas')!
 const context = canvas.getContext('2d')!
 const dropZone = document.querySelector<HTMLDivElement>('#drop-zone')!
@@ -149,10 +171,25 @@ function drawPreview(): void {
     outputHeight = units * unitHeight
   }
 
-  const scale = Math.min(outputWidth / currentImage.width, outputHeight / currentImage.height)
-  const paddingScale = 1 - Number(paddingRange.value) / 100
-  const imageWidth = currentImage.width * scale * paddingScale
-  const imageHeight = currentImage.height * scale * paddingScale
+  const fitScale = Math.min(outputWidth / currentImage.width, outputHeight / currentImage.height)
+  const fitWidth = currentImage.width * fitScale
+  const fitHeight = currentImage.height * fitScale
+  const maxPadding = Math.max(0, Math.floor((Math.min(fitWidth, fitHeight) - 1) / 2))
+  paddingRange.max = String(maxPadding)
+  paddingNumber.max = String(maxPadding)
+  paddingMaxLabel.textContent = `${maxPadding} px`
+  paddingRange.disabled = maxPadding === 0
+  paddingNumber.disabled = maxPadding === 0
+
+  const padding = Math.min(Number(paddingRange.value), maxPadding)
+  paddingRange.value = String(padding)
+  paddingNumber.value = String(padding)
+  const scale = Math.min(
+    (outputWidth - padding * 2) / currentImage.width,
+    (outputHeight - padding * 2) / currentImage.height,
+  )
+  const imageWidth = currentImage.width * scale
+  const imageHeight = currentImage.height * scale
 
   canvas.width = outputWidth
   canvas.height = outputHeight
@@ -160,10 +197,10 @@ function drawPreview(): void {
   context.fillRect(0, 0, outputWidth, outputHeight)
   if (shadowToggle.checked) {
     context.save()
-    context.shadowColor = 'rgba(25, 29, 24, 0.32)'
-    context.shadowBlur = Math.max(4, Math.round(outputWidth * 0.008))
+    context.shadowColor = `rgba(25, 29, 24, ${Number(shadowOpacity.value) / 100})`
+    context.shadowBlur = Number(shadowBlur.value)
     context.shadowOffsetX = 0
-    context.shadowOffsetY = Math.max(2, Math.round(outputWidth * 0.004))
+    context.shadowOffsetY = Number(shadowOffset.value)
   }
 
   context.drawImage(
@@ -217,20 +254,38 @@ paddingRange.addEventListener('input', () => {
 
 paddingNumber.addEventListener('input', () => {
   if (paddingNumber.value === '') return
-  const value = Math.min(40, Math.max(0, Number(paddingNumber.value)))
+  const value = Math.min(Number(paddingRange.max), Math.max(0, Number(paddingNumber.value)))
   paddingRange.value = String(value)
   paddingNumber.value = String(value)
   drawPreview()
 })
 
 paddingNumber.addEventListener('change', () => {
-  const value = paddingNumber.value === '' ? 0 : Math.min(40, Math.max(0, Number(paddingNumber.value)))
+  const value = paddingNumber.value === '' ? 0 : Math.min(Number(paddingRange.max), Math.max(0, Number(paddingNumber.value)))
   paddingNumber.value = String(value)
   paddingRange.value = String(value)
   drawPreview()
 })
 
-shadowToggle.addEventListener('change', drawPreview)
+shadowToggle.addEventListener('change', () => {
+  shadowOptions.hidden = !shadowToggle.checked
+  drawPreview()
+})
+
+shadowBlur.addEventListener('input', () => {
+  shadowBlurValue.value = `${shadowBlur.value} px`
+  drawPreview()
+})
+
+shadowOpacity.addEventListener('input', () => {
+  shadowOpacityValue.value = `${shadowOpacity.value}%`
+  drawPreview()
+})
+
+shadowOffset.addEventListener('input', () => {
+  shadowOffsetValue.value = `${shadowOffset.value} px`
+  drawPreview()
+})
 
 colorInput.addEventListener('input', () => {
   colorValue.textContent = colorInput.value.toUpperCase()
@@ -251,6 +306,13 @@ document.querySelector<HTMLButtonElement>('#remove-image')!.addEventListener('cl
   emptyState.hidden = false
   fileDetails.hidden = true
   downloadButton.disabled = true
+  paddingRange.max = '0'
+  paddingRange.value = '0'
+  paddingNumber.max = '0'
+  paddingNumber.value = '0'
+  paddingRange.disabled = true
+  paddingNumber.disabled = true
+  paddingMaxLabel.textContent = '0 px'
   fileInput.value = ''
   previewRatio.textContent = ratioSelect.value === 'original' ? 'Oryginalne' : ratioSelect.value
   statusMessage.textContent = 'Wybierz zdjęcie, aby rozpocząć.'

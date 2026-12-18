@@ -366,6 +366,43 @@ select,
   font-size: 9px;
 }
 
+.shadow-options {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin: 14px 0 0 44px;
+}
+
+.shadow-options[hidden] {
+  display: none;
+}
+
+.shadow-setting {
+  display: block;
+}
+
+.shadow-setting>span {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  color: #6f7469;
+  font-size: 10px;
+}
+
+.shadow-setting output {
+  color: #85897e;
+  font-variant-numeric: tabular-nums;
+}
+
+.shadow-setting input[type='range'] {
+  display: block;
+  width: 100%;
+  height: 14px;
+  margin: 4px 0 0;
+  accent-color: #526d56;
+  cursor: pointer;
+}
+
 .text-button {
   margin-left: auto;
   padding: 5px 0;
