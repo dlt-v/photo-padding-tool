@@ -27,3 +27,11 @@ Original idea:
 > For example:
 > A picture is in an irregular crop in .jpeg format.
 > The user sets the image to be let's say 4:5. The program fills the space with white.
+> User is abloe to download the file in .jpeg format and chosen additional text on the frame they picked.
+
+## UI Idea
+
+- Drag & drop area for images
+- Carousel or grid view of images to be processed, on top
+- Controls for setting padding color, size, and text options, on the right
+- Main display area for previewing the processed image, on the centre
