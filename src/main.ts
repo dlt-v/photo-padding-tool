@@ -47,6 +47,24 @@ app.innerHTML = `
           <button id="reset-color" class="text-button" type="button">Przywróć</button>
         </div>
 
+        <div class="padding-control">
+          <div class="padding-heading">
+            <label class="field-label" for="padding-range">Padding</label>
+            <div class="padding-value">
+              <input id="padding-number" type="number" min="0" max="40" step="1" value="0" aria-label="Wartość paddingu w procentach">
+              <span>%</span>
+            </div>
+          </div>
+          <input id="padding-range" class="padding-range-input" type="range" min="0" max="40" step="1" value="0" aria-label="Ustaw padding od 0 do 40 procent">
+          <div class="range-limits"><span>0%</span><span>40%</span></div>
+        </div>
+
+        <label class="shadow-toggle" for="shadow-toggle">
+          <input id="shadow-toggle" type="checkbox">
+          <span class="toggle-track" aria-hidden="true"><span></span></span>
+          <span class="toggle-copy"><strong>Drop shadow</strong><small>Dodaj cień pod zdjęciem</small></span>
+        </label>
+
         <div class="divider"></div>
         <div class="file-details" id="file-details" hidden>
           <span class="file-icon" aria-hidden="true">IMG</span>
@@ -97,6 +115,9 @@ const fileInput = document.querySelector<HTMLInputElement>('#file-input')!
 const ratioSelect = document.querySelector<HTMLSelectElement>('#ratio-select')!
 const colorInput = document.querySelector<HTMLInputElement>('#background-color')!
 const colorValue = document.querySelector<HTMLSpanElement>('#color-value')!
+const paddingRange = document.querySelector<HTMLInputElement>('#padding-range')!
+const paddingNumber = document.querySelector<HTMLInputElement>('#padding-number')!
+const shadowToggle = document.querySelector<HTMLInputElement>('#shadow-toggle')!
 const canvas = document.querySelector<HTMLCanvasElement>('#preview-canvas')!
 const context = canvas.getContext('2d')!
 const dropZone = document.querySelector<HTMLDivElement>('#drop-zone')!
@@ -129,13 +150,22 @@ function drawPreview(): void {
   }
 
   const scale = Math.min(outputWidth / currentImage.width, outputHeight / currentImage.height)
-  const imageWidth = currentImage.width * scale
-  const imageHeight = currentImage.height * scale
+  const paddingScale = 1 - Number(paddingRange.value) / 100
+  const imageWidth = currentImage.width * scale * paddingScale
+  const imageHeight = currentImage.height * scale * paddingScale
 
   canvas.width = outputWidth
   canvas.height = outputHeight
   context.fillStyle = colorInput.value
   context.fillRect(0, 0, outputWidth, outputHeight)
+  if (shadowToggle.checked) {
+    context.save()
+    context.shadowColor = 'rgba(25, 29, 24, 0.32)'
+    context.shadowBlur = Math.max(4, Math.round(outputWidth * 0.008))
+    context.shadowOffsetX = 0
+    context.shadowOffsetY = Math.max(2, Math.round(outputWidth * 0.004))
+  }
+
   context.drawImage(
     currentImage,
     (outputWidth - imageWidth) / 2,
@@ -143,6 +173,8 @@ function drawPreview(): void {
     imageWidth,
     imageHeight,
   )
+
+  if (shadowToggle.checked) context.restore()
 
   previewRatio.textContent = selectedRatio === 'original' ? 'Oryginalne' : selectedRatio
   canvas.hidden = false
@@ -177,6 +209,28 @@ fileInput.addEventListener('change', () => {
 })
 
 ratioSelect.addEventListener('change', drawPreview)
+
+paddingRange.addEventListener('input', () => {
+  paddingNumber.value = paddingRange.value
+  drawPreview()
+})
+
+paddingNumber.addEventListener('input', () => {
+  if (paddingNumber.value === '') return
+  const value = Math.min(40, Math.max(0, Number(paddingNumber.value)))
+  paddingRange.value = String(value)
+  paddingNumber.value = String(value)
+  drawPreview()
+})
+
+paddingNumber.addEventListener('change', () => {
+  const value = paddingNumber.value === '' ? 0 : Math.min(40, Math.max(0, Number(paddingNumber.value)))
+  paddingNumber.value = String(value)
+  paddingRange.value = String(value)
+  drawPreview()
+})
+
+shadowToggle.addEventListener('change', drawPreview)
 
 colorInput.addEventListener('input', () => {
   colorValue.textContent = colorInput.value.toUpperCase()

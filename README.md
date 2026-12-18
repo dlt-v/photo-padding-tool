@@ -35,3 +35,5 @@ Original idea:
 - Carousel or grid view of images to be processed, on top
 - Controls for setting padding color, size, and text options, on the right
 - Main display area for previewing the processed image, on the centre
+- Four previous padding colors are saved in local storage and displayed as color swatches next to the color picker
+- Option to add a "drop shadow" effect to the padding, with adjustable opacity and blur radius
