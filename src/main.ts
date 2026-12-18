@@ -1,3 +1,4 @@
+import exifr from 'exifr'
 import './style.css'
 import './app.css'
 
@@ -33,11 +34,11 @@ app.innerHTML = `
 
         <label class="field-label" for="ratio-select">Proporcje obrazu</label>
         <select id="ratio-select" class="control">
-          <option value="4:5" selected>4:5 · Portret</option>
+          <option value="4:5">4:5 · Portret</option>
           <option value="1:1">1:1 · Kwadrat</option>
           <option value="3:2">3:2 · Poziom</option>
           <option value="16:9">16:9 · Szeroki ekran</option>
-          <option value="original">Oryginalne proporcje</option>
+          <option value="original" selected>Oryginalne proporcje</option>
         </select>
 
         <p class="field-label color-label">Kolor tła</p>
@@ -96,6 +97,20 @@ app.innerHTML = `
           <p class="shadow-hint">Rozmycie i przesunięcie względem krótszego boku zdjęcia.</p>
         </div>
 
+        <label class="shadow-toggle metadata-toggle" for="metadata-toggle">
+          <input id="metadata-toggle" type="checkbox" checked>
+          <span class="toggle-track" aria-hidden="true"><span></span></span>
+          <span class="toggle-copy"><strong>Podpis z danych EXIF</strong><small>Subtelnie przy dolnej krawędzi zdjęcia</small></span>
+        </label>
+        <div id="metadata-options" class="metadata-options">
+          <p class="metadata-hint">Wybierz informacje do umieszczenia na zdjęciu:</p>
+          <label><input type="checkbox" data-exif-field="camera" checked> Aparat</label>
+          <label><input type="checkbox" data-exif-field="lens" checked> Obiektyw</label>
+          <label><input type="checkbox" data-exif-field="settings" checked> Ustawienia</label>
+          <label><input type="checkbox" data-exif-field="date" checked> Data</label>
+          <p id="metadata-status" class="metadata-status">Podpis pojawi się, jeśli zdjęcie zawiera dane EXIF.</p>
+        </div>
+
         <div class="divider"></div>
         <div class="file-details" id="file-details" hidden>
           <span class="file-icon" aria-hidden="true">IMG</span>
@@ -124,7 +139,7 @@ app.innerHTML = `
             <p class="eyebrow">PODGLĄD</p>
             <h2>Efekt końcowy</h2>
           </div>
-          <span id="preview-ratio" class="ratio-badge">4:5</span>
+          <span id="preview-ratio" class="ratio-badge">Oryginalne</span>
         </div>
         <div id="drop-zone" class="drop-zone" tabindex="0" role="button" aria-label="Wybierz zdjęcie lub przeciągnij je tutaj">
           <div id="empty-state" class="empty-state">
@@ -158,6 +173,9 @@ const shadowOffset = document.querySelector<HTMLInputElement>('#shadow-offset')!
 const shadowBlurValue = document.querySelector<HTMLOutputElement>('#shadow-blur-value')!
 const shadowOpacityValue = document.querySelector<HTMLOutputElement>('#shadow-opacity-value')!
 const shadowOffsetValue = document.querySelector<HTMLOutputElement>('#shadow-offset-value')!
+const metadataToggle = document.querySelector<HTMLInputElement>('#metadata-toggle')!
+const metadataOptions = document.querySelector<HTMLDivElement>('#metadata-options')!
+const metadataStatus = document.querySelector<HTMLParagraphElement>('#metadata-status')!
 const canvas = document.querySelector<HTMLCanvasElement>('#preview-canvas')!
 const context = canvas.getContext('2d')!
 const dropZone = document.querySelector<HTMLDivElement>('#drop-zone')!
@@ -169,8 +187,16 @@ const fileDetails = document.querySelector<HTMLDivElement>('#file-details')!
 const fileName = document.querySelector<HTMLElement>('#file-name')!
 const fileDimensions = document.querySelector<HTMLElement>('#file-dimensions')!
 
+type PhotoMetadata = {
+  camera?: string
+  lens?: string
+  settings?: string
+  date?: string
+}
+
 let currentImage: ImageBitmap | null = null
 let currentFile: File | null = null
+let currentMetadata: PhotoMetadata = {}
 let backgroundColor = '#F2EEE8'
 
 function normalizeHexColor(value: string, allowShort = true): string | null {
@@ -197,6 +223,44 @@ function setBackgroundColor(value: string): void {
   drawPreview()
 }
 
+function getMetadataLine(): string {
+  const selectedFields = new Set(
+    Array.from(document.querySelectorAll<HTMLInputElement>('[data-exif-field]:checked'))
+      .map((input) => input.dataset.exifField),
+  )
+  return [
+    selectedFields.has('camera') ? currentMetadata.camera : undefined,
+    selectedFields.has('lens') ? currentMetadata.lens : undefined,
+    selectedFields.has('settings') ? currentMetadata.settings : undefined,
+    selectedFields.has('date') ? currentMetadata.date : undefined,
+  ].filter(Boolean).join('  ·  ')
+}
+
+function drawMetadataOverlay(outputWidth: number, outputHeight: number, line: string): void {
+  const shortSide = Math.min(outputWidth, outputHeight)
+  const textSize = Math.max(12, Math.round(shortSide * 0.018))
+  const availableWidth = outputWidth * 0.89
+
+  context.save()
+  context.textAlign = 'center'
+  context.textBaseline = 'middle'
+  context.fillStyle = '#FFFFFF'
+  context.strokeStyle = 'rgba(0, 0, 0, 0.55)'
+  context.lineWidth = Math.max(2, textSize * 0.12)
+  context.lineJoin = 'round'
+  context.shadowColor = 'rgba(0, 0, 0, 0.35)'
+  context.shadowBlur = shortSide * 0.004
+  context.font = `500 ${textSize}px "DM Sans", sans-serif`
+  let visibleLine = line
+  while (visibleLine.length > 1 && context.measureText(visibleLine).width > availableWidth) {
+    visibleLine = `${visibleLine.slice(0, -2)}…`
+  }
+  const baseline = outputHeight - Math.max(textSize * 1.5, shortSide * 0.055)
+  context.strokeText(visibleLine, outputWidth / 2, baseline)
+  context.fillText(visibleLine, outputWidth / 2, baseline)
+  context.restore()
+}
+
 function drawPreview(): void {
   if (!currentImage) return
 
@@ -214,6 +278,7 @@ function drawPreview(): void {
     outputHeight = units * unitHeight
   }
 
+  const metadataLine = metadataToggle.checked ? getMetadataLine() : ''
   const fitScale = Math.min(outputWidth / currentImage.width, outputHeight / currentImage.height)
   const fitWidth = currentImage.width * fitScale
   const fitHeight = currentImage.height * fitScale
@@ -256,12 +321,13 @@ function drawPreview(): void {
   )
 
   if (shadowToggle.checked) context.restore()
+  if (metadataLine) drawMetadataOverlay(outputWidth, outputHeight, metadataLine)
 
   previewRatio.textContent = selectedRatio === 'original' ? 'Oryginalne' : selectedRatio
   canvas.hidden = false
   emptyState.hidden = true
   downloadButton.disabled = false
-  statusMessage.textContent = `${outputWidth} × ${outputHeight} px · gotowe do pobrania`
+  statusMessage.textContent = `${outputWidth} × ${outputHeight} px · gotowe do pobrania${metadataToggle.checked && !metadataLine ? ' · brak danych do podpisu' : ''}`
 }
 
 async function loadImage(file: File): Promise<void> {
@@ -275,10 +341,58 @@ async function loadImage(file: File): Promise<void> {
     currentImage?.close()
     currentImage = newImage
     currentFile = file
+    currentMetadata = {}
     fileName.textContent = file.name
     fileDimensions.textContent = `${newImage.width} × ${newImage.height} px`
     fileDetails.hidden = false
     drawPreview()
+
+    try {
+      const exif = await exifr.parse(file, {
+        pick: ['Make', 'Model', 'LensModel', 'Lens', 'FNumber', 'ExposureTime', 'ISO', 'DateTimeOriginal', 'CreateDate'],
+      })
+      if (currentFile !== file) return
+      const camera = [exif?.Make, exif?.Model].filter(Boolean).map(String)
+      if (camera.length === 2 && camera[1].toLowerCase().startsWith(camera[0].toLowerCase())) camera.shift()
+      const settings: string[] = []
+      if (Number.isFinite(exif?.FNumber)) settings.push(`f/${Number(exif.FNumber).toFixed(1).replace(/\.0$/, '')}`)
+      if (Number.isFinite(exif?.ExposureTime)) {
+        const exposure = Number(exif.ExposureTime)
+        settings.push(exposure >= 1 ? `${exposure}s` : `1/${Math.round(1 / exposure)}s`)
+      }
+      if (Number.isFinite(exif?.ISO)) settings.push(`ISO ${exif.ISO}`)
+      const dateValue = exif?.DateTimeOriginal ?? exif?.CreateDate
+      let date: string | undefined
+      if (dateValue instanceof Date) {
+        const parts = new Intl.DateTimeFormat('en-US', {
+          year: 'numeric', month: '2-digit', day: '2-digit', timeZone: 'UTC',
+        }).formatToParts(dateValue)
+        const dateParts = Object.fromEntries(parts.map(({ type, value }) => [type, value]))
+        date = `${dateParts.year}-${dateParts.month}-${dateParts.day}`
+      } else if (typeof dateValue === 'string') {
+        const match = dateValue.match(/^(\d{4})[:/-](\d{2})[:/-](\d{2})/)
+        date = match ? `${match[1]}-${match[2]}-${match[3]}` : undefined
+      }
+      currentMetadata = {
+        camera: camera.join(' '),
+        lens: exif?.LensModel ?? exif?.Lens,
+        settings: settings.join(', '),
+        date,
+      }
+      Object.keys(currentMetadata).forEach((key) => {
+        if (!currentMetadata[key as keyof PhotoMetadata]) delete currentMetadata[key as keyof PhotoMetadata]
+      })
+      metadataStatus.textContent = Object.keys(currentMetadata).length
+        ? 'Dane odczytano z pliku. Podpis zostanie umieszczony przy dolnej krawędzi zdjęcia.'
+        : 'W tym pliku nie znaleziono danych EXIF. Zdjęcie pozostanie bez podpisu.'
+      drawPreview()
+    } catch {
+      if (currentFile === file) {
+        currentMetadata = {}
+        metadataStatus.textContent = 'Nie udało się odczytać danych EXIF. Zdjęcie pozostanie bez podpisu.'
+        drawPreview()
+      }
+    }
   } catch {
     statusMessage.textContent = 'Nie udało się otworzyć tego obrazu. Spróbuj innego pliku.'
   }
@@ -314,6 +428,15 @@ paddingNumber.addEventListener('change', () => {
 shadowToggle.addEventListener('change', () => {
   shadowOptions.hidden = !shadowToggle.checked
   drawPreview()
+})
+
+metadataToggle.addEventListener('change', () => {
+  metadataOptions.hidden = !metadataToggle.checked
+  drawPreview()
+})
+
+document.querySelectorAll<HTMLInputElement>('[data-exif-field]').forEach((input) => {
+  input.addEventListener('change', drawPreview)
 })
 
 shadowBlur.addEventListener('input', () => {
@@ -356,6 +479,8 @@ document.querySelector<HTMLButtonElement>('#remove-image')!.addEventListener('cl
   currentImage?.close()
   currentImage = null
   currentFile = null
+  currentMetadata = {}
+  metadataStatus.textContent = 'Podpis pojawi się, jeśli zdjęcie zawiera dane EXIF.'
   canvas.hidden = true
   emptyState.hidden = false
   fileDetails.hidden = true

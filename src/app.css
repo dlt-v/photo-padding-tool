@@ -469,6 +469,51 @@ select,
   line-height: 1.5;
 }
 
+.metadata-toggle {
+  margin-top: 19px;
+}
+
+.metadata-options {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  margin: 13px 0 0 44px;
+  color: #62675e;
+  font-size: 10px;
+}
+
+.metadata-options[hidden] {
+  display: none;
+}
+
+.metadata-options label {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  cursor: pointer;
+}
+
+.metadata-options input[type='checkbox'] {
+  width: 13px;
+  height: 13px;
+  margin: 0;
+  accent-color: #526d56;
+  cursor: pointer;
+}
+
+.metadata-hint,
+.metadata-status {
+  margin: 0;
+  color: #85897e;
+  font-size: 9px;
+  line-height: 1.5;
+}
+
+.metadata-status {
+  margin-top: 2px;
+  color: #9a9c93;
+}
+
 .text-button {
   margin-left: auto;
   padding: 5px 0;
