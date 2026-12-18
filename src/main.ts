@@ -82,17 +82,18 @@ app.innerHTML = `
         </label>
         <div id="shadow-options" class="shadow-options" hidden>
           <label class="shadow-setting" for="shadow-blur">
-            <span>Rozmycie <output id="shadow-blur-value">18 px</output></span>
-            <input id="shadow-blur" type="range" min="0" max="50" step="1" value="18">
+            <span>Rozmycie <output id="shadow-blur-value">1.5%</output></span>
+            <input id="shadow-blur" type="range" min="0" max="10" step="0.5" value="1.5">
           </label>
           <label class="shadow-setting" for="shadow-opacity">
             <span>Przezroczystość <output id="shadow-opacity-value">30%</output></span>
             <input id="shadow-opacity" type="range" min="0" max="100" step="1" value="30">
           </label>
           <label class="shadow-setting" for="shadow-offset">
-            <span>Przesunięcie <output id="shadow-offset-value">8 px</output></span>
-            <input id="shadow-offset" type="range" min="0" max="40" step="1" value="8">
+            <span>Przesunięcie <output id="shadow-offset-value">2%</output></span>
+            <input id="shadow-offset" type="range" min="0" max="10" step="0.5" value="2">
           </label>
+          <p class="shadow-hint">Rozmycie i przesunięcie względem krótszego boku zdjęcia.</p>
         </div>
 
         <div class="divider"></div>
@@ -239,10 +240,11 @@ function drawPreview(): void {
   context.fillRect(0, 0, outputWidth, outputHeight)
   if (shadowToggle.checked) {
     context.save()
+    const shadowReference = Math.min(imageWidth, imageHeight)
     context.shadowColor = `rgba(25, 29, 24, ${Number(shadowOpacity.value) / 100})`
-    context.shadowBlur = Number(shadowBlur.value)
+    context.shadowBlur = shadowReference * Number(shadowBlur.value) / 100
     context.shadowOffsetX = 0
-    context.shadowOffsetY = Number(shadowOffset.value)
+    context.shadowOffsetY = shadowReference * Number(shadowOffset.value) / 100
   }
 
   context.drawImage(
@@ -315,7 +317,7 @@ shadowToggle.addEventListener('change', () => {
 })
 
 shadowBlur.addEventListener('input', () => {
-  shadowBlurValue.value = `${shadowBlur.value} px`
+  shadowBlurValue.value = `${shadowBlur.value}%`
   drawPreview()
 })
 
@@ -325,7 +327,7 @@ shadowOpacity.addEventListener('input', () => {
 })
 
 shadowOffset.addEventListener('input', () => {
-  shadowOffsetValue.value = `${shadowOffset.value} px`
+  shadowOffsetValue.value = `${shadowOffset.value}%`
   drawPreview()
 })
 
