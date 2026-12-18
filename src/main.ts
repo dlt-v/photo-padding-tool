@@ -108,6 +108,18 @@ app.innerHTML = `
           <label><input type="checkbox" data-exif-field="lens" checked> Obiektyw</label>
           <label><input type="checkbox" data-exif-field="settings" checked> Ustawienia</label>
           <label><input type="checkbox" data-exif-field="date" checked> Data</label>
+          <fieldset class="metadata-color-options">
+            <legend>Kolor tekstu</legend>
+            <div class="metadata-color-choices">
+              <label><input type="radio" name="metadata-text-color" value="light" checked> Jasny</label>
+              <label><input type="radio" name="metadata-text-color" value="dark"> Ciemny</label>
+            </div>
+          </fieldset>
+          <label><input id="metadata-text-shadow" type="checkbox"> Cień pod tekstem</label>
+          <label class="shadow-setting" for="metadata-text-opacity">
+            <span>Przezroczystość tekstu <output id="metadata-text-opacity-value">100%</output></span>
+            <input id="metadata-text-opacity" type="range" min="0" max="100" step="1" value="100">
+          </label>
           <p id="metadata-status" class="metadata-status">Podpis pojawi się, jeśli zdjęcie zawiera dane EXIF.</p>
         </div>
 
@@ -174,6 +186,9 @@ const shadowBlurValue = document.querySelector<HTMLOutputElement>('#shadow-blur-
 const shadowOpacityValue = document.querySelector<HTMLOutputElement>('#shadow-opacity-value')!
 const shadowOffsetValue = document.querySelector<HTMLOutputElement>('#shadow-offset-value')!
 const metadataToggle = document.querySelector<HTMLInputElement>('#metadata-toggle')!
+const metadataTextShadow = document.querySelector<HTMLInputElement>('#metadata-text-shadow')!
+const metadataTextOpacity = document.querySelector<HTMLInputElement>('#metadata-text-opacity')!
+const metadataTextOpacityValue = document.querySelector<HTMLOutputElement>('#metadata-text-opacity-value')!
 const metadataOptions = document.querySelector<HTMLDivElement>('#metadata-options')!
 const metadataStatus = document.querySelector<HTMLParagraphElement>('#metadata-status')!
 const canvas = document.querySelector<HTMLCanvasElement>('#preview-canvas')!
@@ -236,27 +251,27 @@ function getMetadataLine(): string {
   ].filter(Boolean).join('  ·  ')
 }
 
-function drawMetadataOverlay(outputWidth: number, outputHeight: number, line: string): void {
+function drawMetadataOverlay(outputWidth: number, outputHeight: number, line: string, withShadow: boolean): void {
   const shortSide = Math.min(outputWidth, outputHeight)
   const textSize = Math.max(12, Math.round(shortSide * 0.018))
   const availableWidth = outputWidth * 0.89
 
   context.save()
   context.textAlign = 'center'
-  context.textBaseline = 'middle'
-  context.fillStyle = '#FFFFFF'
-  context.strokeStyle = 'rgba(0, 0, 0, 0.55)'
-  context.lineWidth = Math.max(2, textSize * 0.12)
-  context.lineJoin = 'round'
-  context.shadowColor = 'rgba(0, 0, 0, 0.35)'
-  context.shadowBlur = shortSide * 0.004
+  const textColor = document.querySelector<HTMLInputElement>('input[name="metadata-text-color"]:checked')?.value
+  const isLightText = textColor !== 'dark'
+  context.textBaseline = 'bottom'
+  context.fillStyle = isLightText ? '#FFFFFF' : '#252922'
+  context.globalAlpha = Number(metadataTextOpacity.value) / 100
+  context.shadowColor = withShadow ? 'rgba(0, 0, 0, 0.55)' : 'transparent'
+  context.shadowBlur = withShadow ? shortSide * 0.008 : 0
+  context.shadowOffsetY = withShadow ? shortSide * 0.002 : 0
   context.font = `500 ${textSize}px "DM Sans", sans-serif`
   let visibleLine = line
   while (visibleLine.length > 1 && context.measureText(visibleLine).width > availableWidth) {
     visibleLine = `${visibleLine.slice(0, -2)}…`
   }
-  const baseline = outputHeight - Math.max(textSize * 1.5, shortSide * 0.055)
-  context.strokeText(visibleLine, outputWidth / 2, baseline)
+  const baseline = outputHeight - Math.max(4, shortSide * 0.01)
   context.fillText(visibleLine, outputWidth / 2, baseline)
   context.restore()
 }
@@ -321,7 +336,7 @@ function drawPreview(): void {
   )
 
   if (shadowToggle.checked) context.restore()
-  if (metadataLine) drawMetadataOverlay(outputWidth, outputHeight, metadataLine)
+  if (metadataLine) drawMetadataOverlay(outputWidth, outputHeight, metadataLine, metadataTextShadow.checked)
 
   previewRatio.textContent = selectedRatio === 'original' ? 'Oryginalne' : selectedRatio
   canvas.hidden = false
@@ -435,7 +450,14 @@ metadataToggle.addEventListener('change', () => {
   drawPreview()
 })
 
-document.querySelectorAll<HTMLInputElement>('[data-exif-field]').forEach((input) => {
+metadataTextShadow.addEventListener('change', drawPreview)
+
+metadataTextOpacity.addEventListener('input', () => {
+  metadataTextOpacityValue.value = `${metadataTextOpacity.value}%`
+  drawPreview()
+})
+
+document.querySelectorAll<HTMLInputElement>('[data-exif-field], input[name="metadata-text-color"]').forEach((input) => {
   input.addEventListener('change', drawPreview)
 })
 

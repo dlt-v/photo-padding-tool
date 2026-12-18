@@ -501,6 +501,33 @@ select,
   cursor: pointer;
 }
 
+.metadata-color-options {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.metadata-color-options legend {
+  margin-bottom: 7px;
+  padding: 0;
+  color: #85897e;
+  font-size: 9px;
+}
+
+.metadata-color-choices {
+  display: flex;
+  gap: 14px;
+}
+
+.metadata-color-options input[type='radio'] {
+  width: 13px;
+  height: 13px;
+  margin: 0;
+  accent-color: #526d56;
+  cursor: pointer;
+}
+
 .metadata-hint,
 .metadata-status {
   margin: 0;
