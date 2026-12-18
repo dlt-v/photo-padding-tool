@@ -40,11 +40,27 @@ app.innerHTML = `
           <option value="original">Oryginalne proporcje</option>
         </select>
 
-        <label class="field-label color-label" for="background-color">Kolor tła</label>
-        <div class="color-control">
-          <input id="background-color" type="color" value="#f2eee8" aria-label="Wybierz kolor tła">
-          <span id="color-value">#F2EEE8</span>
-          <button id="reset-color" class="text-button" type="button">Przywróć</button>
+        <p class="field-label color-label">Kolor tła</p>
+        <div class="color-picker">
+          <div class="color-current">
+            <span id="color-swatch" class="color-swatch" aria-hidden="true"></span>
+            <span id="color-value">#F2EEE8</span>
+          </div>
+          <div class="color-presets" role="group" aria-label="Gotowe kolory tła">
+            <button class="color-preset" type="button" data-color="#F2EEE8" style="--swatch-color: #F2EEE8" aria-label="Jasny beż" aria-pressed="true" title="Jasny beż"></button>
+            <button class="color-preset" type="button" data-color="#FFFFFF" style="--swatch-color: #FFFFFF" aria-label="Biały" title="Biały"></button>
+            <button class="color-preset" type="button" data-color="#E6E1D8" style="--swatch-color: #E6E1D8" aria-label="Piaskowy" title="Piaskowy"></button>
+            <button class="color-preset" type="button" data-color="#D8E2D8" style="--swatch-color: #D8E2D8" aria-label="Szałwiowy" title="Szałwiowy"></button>
+            <button class="color-preset" type="button" data-color="#C9D6E5" style="--swatch-color: #C9D6E5" aria-label="Jasny błękit" title="Jasny błękit"></button>
+            <button class="color-preset" type="button" data-color="#EBD3C5" style="--swatch-color: #EBD3C5" aria-label="Brzoskwiniowy" title="Brzoskwiniowy"></button>
+            <button class="color-preset" type="button" data-color="#2B2B2B" style="--swatch-color: #2B2B2B" aria-label="Ciemny grafit" title="Ciemny grafit"></button>
+            <button class="color-preset" type="button" data-color="#000000" style="--swatch-color: #000000" aria-label="Czarny" title="Czarny"></button>
+          </div>
+          <div class="custom-color-row">
+            <label for="color-hex">Własny kolor HEX</label>
+            <input id="color-hex" type="text" value="#F2EEE8" maxlength="7" spellcheck="false" autocomplete="off" aria-label="Wpisz kolor w formacie HEX">
+          </div>
+          <button id="reset-color" class="text-button" type="button">Przywróć domyślny kolor</button>
         </div>
 
         <div class="padding-control">
@@ -127,8 +143,9 @@ app.innerHTML = `
 
 const fileInput = document.querySelector<HTMLInputElement>('#file-input')!
 const ratioSelect = document.querySelector<HTMLSelectElement>('#ratio-select')!
-const colorInput = document.querySelector<HTMLInputElement>('#background-color')!
 const colorValue = document.querySelector<HTMLSpanElement>('#color-value')!
+const colorSwatch = document.querySelector<HTMLSpanElement>('#color-swatch')!
+const colorHexInput = document.querySelector<HTMLInputElement>('#color-hex')!
 const paddingRange = document.querySelector<HTMLInputElement>('#padding-range')!
 const paddingNumber = document.querySelector<HTMLInputElement>('#padding-number')!
 const paddingMaxLabel = document.querySelector<HTMLSpanElement>('#padding-max')!
@@ -153,6 +170,31 @@ const fileDimensions = document.querySelector<HTMLElement>('#file-dimensions')!
 
 let currentImage: ImageBitmap | null = null
 let currentFile: File | null = null
+let backgroundColor = '#F2EEE8'
+
+function normalizeHexColor(value: string, allowShort = true): string | null {
+  const hex = value.trim().replace(/^#/, '')
+  if (allowShort && /^[0-9a-f]{3}$/i.test(hex)) {
+    return `#${hex.split('').map((character) => character + character).join('').toUpperCase()}`
+  }
+  if (/^[0-9a-f]{6}$/i.test(hex)) return `#${hex.toUpperCase()}`
+  return null
+}
+
+function setBackgroundColor(value: string): void {
+  backgroundColor = value
+  colorHexInput.value = value
+  colorValue.textContent = value
+  colorSwatch.style.backgroundColor = value
+
+  document.querySelectorAll<HTMLButtonElement>('.color-preset').forEach((button) => {
+    const isSelected = button.dataset.color === value
+    button.classList.toggle('is-selected', isSelected)
+    button.setAttribute('aria-pressed', String(isSelected))
+  })
+
+  drawPreview()
+}
 
 function drawPreview(): void {
   if (!currentImage) return
@@ -193,7 +235,7 @@ function drawPreview(): void {
 
   canvas.width = outputWidth
   canvas.height = outputHeight
-  context.fillStyle = colorInput.value
+  context.fillStyle = backgroundColor
   context.fillRect(0, 0, outputWidth, outputHeight)
   if (shadowToggle.checked) {
     context.save()
@@ -287,15 +329,25 @@ shadowOffset.addEventListener('input', () => {
   drawPreview()
 })
 
-colorInput.addEventListener('input', () => {
-  colorValue.textContent = colorInput.value.toUpperCase()
-  drawPreview()
+document.querySelectorAll<HTMLButtonElement>('.color-preset').forEach((button) => {
+  button.addEventListener('click', () => {
+    const color = button.dataset.color
+    if (color) setBackgroundColor(color)
+  })
+})
+
+colorHexInput.addEventListener('input', () => {
+  const color = normalizeHexColor(colorHexInput.value, false)
+  if (color) setBackgroundColor(color)
+})
+
+colorHexInput.addEventListener('change', () => {
+  const color = normalizeHexColor(colorHexInput.value)
+  setBackgroundColor(color ?? backgroundColor)
 })
 
 document.querySelector<HTMLButtonElement>('#reset-color')!.addEventListener('click', () => {
-  colorInput.value = '#f2eee8'
-  colorValue.textContent = colorInput.value.toUpperCase()
-  drawPreview()
+  setBackgroundColor('#F2EEE8')
 })
 
 document.querySelector<HTMLButtonElement>('#remove-image')!.addEventListener('click', () => {
